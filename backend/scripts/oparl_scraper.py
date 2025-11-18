@@ -33,22 +33,69 @@ logger = logging.getLogger(__name__)
 
 def fetch_oparl_data(url: str) -> Optional[Union[Dict, List]]:
     """
-    Fetch data from an OPARL API endpoint
+    Fetch data from an OPARL API endpoint, handling pagination if present
 
     Args:
         url: The URL of the OPARL API endpoint
 
     Returns:
-        Dictionary or List containing the OPARL data or None if request fails
+        Dictionary or List containing the OPARL data (with all pages aggregated) or None if request fails
     """
     try:
         logger.info(f"Fetching data from {url}")
         response = requests.get(url, headers={'Accept': 'application/json'})
         response.raise_for_status()
-        return response.json()
+        data = response.json()
+
+        # Handle pagination if present
+        if isinstance(data, dict) and "links" in data and "next" in data["links"]:
+            logger.info(f"Pagination detected, fetching all pages from {url}")
+            all_data = _fetch_all_paginated_data(data, url)
+            return all_data
+
+        return data
     except requests.exceptions.RequestException as e:
         logger.error(f"Error fetching data from {url}: {e}")
         return None
+
+def _fetch_all_paginated_data(initial_data: Dict, base_url: str) -> Dict:
+    """
+    Recursively fetch all paginated data from an OPARL API endpoint
+
+    Args:
+        initial_data: The initial data response containing pagination info
+        base_url: The base URL for resolving relative URLs
+
+    Returns:
+        Dictionary containing all aggregated data from all pages
+    """
+    all_data = initial_data.copy()
+    current_data = initial_data
+    page_count = 1
+
+    while "links" in current_data and "next" in current_data["links"]:
+        next_url = current_data["links"]["next"]
+
+        # Resolve relative URL if needed
+        if not next_url.startswith('http'):
+            next_url = urljoin(base_url, next_url)
+
+        logger.info(f"Fetching page {page_count + 1} from {next_url}")
+        response = requests.get(next_url, headers={'Accept': 'application/json'})
+        response.raise_for_status()
+        current_data = response.json()
+
+        # Aggregate data from the next page
+        if "data" in current_data and isinstance(current_data["data"], list):
+            all_data["data"].extend(current_data["data"])
+
+        # Update pagination info to reflect the current state
+        if "pagination" in all_data:
+            all_data["pagination"]["currentPage"] = page_count + 1
+
+        page_count += 1
+
+    return all_data
 
 def fetch_organizations_from_url(base_url: str, org_urls: Union[str, List[str]]) -> List[Dict]:
     """
