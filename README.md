@@ -1,55 +1,48 @@
-# OParl Index API
+# OParl Index
 
-A FastAPI backend for indexing OParl data with PostgreSQL and Alembic migrations.
+Scrapes data from [OParl](https://oparl.org/) parliamentary information APIs and serves it via a read-only REST API.
 
-## Features
-
-- REST API for OParl data
-- PostgreSQL database
-- Alembic migrations
-- Dockerized setup
-
-## Prerequisites
-
-- Docker
-- Docker Compose
+Built with FastAPI, SQLModel, PostgreSQL, and Alembic.
 
 ## Setup
 
-1. Clone this repository
-2. Create a `.env` file (optional, to override default database settings)
-3. Build and start the containers:
+Requires Docker and Docker Compose.
 
 ```bash
 docker-compose up --build
-```
-
-## Usage
-
-After starting the containers:
-
-- API documentation: http://localhost:8000
-- Database: PostgreSQL running on port 5432
-
-## API Endpoints
-
-- `GET /organizations/` - List all organizations
-- `POST /organizations/` - Create a new organization
-- `GET /organizations/{id}` - Get a specific organization
-- `PUT /organizations/{id}` - Update an organization
-- `DELETE /organizations/{id}` - Delete an organization
-
-## Development
-
-To run migrations:
-
-```bash
 docker-compose exec app alembic upgrade head
 ```
 
-To run tests:
+- API docs: http://localhost:8000
+- PostgreSQL: localhost:5432
+
+## Scraping Data
+
+The scraper walks the OParl navigation chain (System → Bodies → entity lists) and stores Organizations, People, Memberships, Meetings, Agenda Items, Papers, Consultations, and Files.
 
 ```bash
+# Full scrape
+uv run python -m backend.scripts.oparl_scraper https://oparl.stadt-muenster.de/system
+
+# Only recent items (stops at items older than the given date)
+uv run python -m backend.scripts.oparl_scraper https://oparl.stadt-muenster.de/system --since 2026-01-01
+```
+
+## API Endpoints
+
+- `GET /organizations/` — List organizations (supports `skip` and `limit`)
+- `GET /organizations/{id}` — Get a specific organization
+
+## Development
+
+```bash
+# Install dependencies locally
+uv sync
+
+# Run migrations
+docker-compose exec app alembic upgrade head
+
+# Run tests
 docker-compose exec app pytest
 ```
 

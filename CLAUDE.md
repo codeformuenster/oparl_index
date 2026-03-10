@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-OParl Index is a FastAPI backend that indexes data from OParl APIs (a German standard for parliamentary information systems, v1.1). It scrapes OParl endpoints, stores organization data in PostgreSQL, and exposes it via a REST API.
+OParl Index is a FastAPI backend that indexes data from OParl APIs (a German standard for parliamentary information systems, v1.1). It scrapes OParl endpoints, stores parliamentary data in PostgreSQL, and exposes it via a read-only REST API.
 
 ## Tech Stack
 
@@ -27,8 +27,9 @@ docker-compose exec app alembic upgrade head
 # Run tests
 docker-compose exec app pytest
 
-# Run the OParl scraper (inside container or with DATABASE_URL set)
-python backend/scripts/oparl_scraper.py <oparl-api-url>
+# Run the OParl scraper (from project root)
+uv run python -m backend.scripts.oparl_scraper https://oparl.stadt-muenster.de/system
+uv run python -m backend.scripts.oparl_scraper https://oparl.stadt-muenster.de/system --since 2026-01-01
 
 # Install dependencies locally
 uv sync
@@ -38,21 +39,29 @@ uv sync
 
 ### Entry Points
 - `backend/fastapi_main.py` — FastAPI app setup, mounts routers. Docs served at `/`.
-- `backend/scripts/oparl_scraper.py` — CLI script that fetches organizations from any OParl endpoint (System, Body, or Organization list) with pagination support and saves them to the DB.
+- `backend/scripts/oparl_scraper.py` — CLI scraper that walks System → Bodies → all entity lists with pagination. Supports `--since YYYY-MM-DD` to stop at older items.
 
 ### Core Modules
-- `backend/models.py` — SQLModel table definitions. Currently only `Organization`.
+- `backend/models.py` — SQLModel table definitions for all OParl types: Organization, Person, Membership, Meeting, AgendaItem, Paper, Consultation, File. Each model has a `from_oparl(data)` classmethod that maps OParl JSON to model fields.
 - `backend/database.py` — Engine creation, `get_db()` session dependency. Reads `DATABASE_URL` from `.env` or environment.
 - `backend/organization_router.py` — Read-only router at `/organizations/` (GET list + GET by ID).
 
+### Scraper Design
+- Fetches paginated lists from each Body's endpoints (organization, person, meeting, paper).
+- Extracts embedded objects: Memberships from People, AgendaItems + invitation Files from Meetings, Consultations + Files from Papers.
+- Uses `session.merge()` for upsert (insert or update by primary key).
+- `--since` flag stops pagination early since lists are sorted newest-first.
+
 ### Database
 - Alembic config in `alembic.ini`, migrations in `alembic/versions/`.
-- `alembic/env.py` imports models and engine from `backend.*` package imports.
-- Column naming uses camelCase in the DB (e.g., `shortName`, `startDate`) mapped to snake_case Python attributes via `sa_column`.
+- `alembic/env.py` imports `backend.models` to register all table metadata.
+- Column naming uses camelCase in the DB (e.g., `shortName`, `startDate`, `paperType`) mapped to snake_case Python attributes via `sa_column`.
+- JSON columns for array fields (e.g., Meeting.organization, Paper.underDirectionOf).
+- All IDs are OParl URLs (strings), not integers.
 
 ### OParl Spec
-- `specs/oparl_specs.md` contains a technical summary of OParl v1.1. Reference this when adding support for new OParl object types (Person, Meeting, Paper, etc.).
-- The scraper handles the OParl navigation chain: System → Body → Organization, with pagination.
+- `specs/oparl_specs.md` — OParl v1.1 technical summary.
+- `specs/muenster_api_findings.md` — field-level findings from the live Munster API, including quirks and actual data shapes.
 
 ## Key Conventions
 

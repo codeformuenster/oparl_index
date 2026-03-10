@@ -4,7 +4,7 @@ from sqlmodel import SQLModel
 
 from alembic import context
 from backend.database import engine
-from backend.models import Organization  # noqa: F401 - registers table metadata
+from backend import models  # noqa: F401 - registers all table metadata
 
 config = context.config
 
