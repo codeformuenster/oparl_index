@@ -36,6 +36,12 @@ uv run python -m backend.scripts.db_stats
 
 Prints row counts and oldest/newest `created` timestamps per table.
 
+```bash
+uv run python -m backend.scripts.db_check
+```
+
+Checks for orphaned references, missing fields, broken JSON array refs, and duplicate names.
+
 ## API Endpoints
 
 - `GET /organizations/` — List organizations (supports `skip` and `limit`)

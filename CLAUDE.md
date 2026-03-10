@@ -34,6 +34,9 @@ uv run python -m backend.scripts.oparl_scraper https://oparl.stadt-muenster.de/s
 # Print DB statistics (row counts, oldest/newest per table)
 uv run python -m backend.scripts.db_stats
 
+# Check data integrity (orphaned refs, missing fields, duplicates)
+uv run python -m backend.scripts.db_check
+
 # Install dependencies locally
 uv sync
 ```
@@ -44,6 +47,7 @@ uv sync
 - `backend/fastapi_main.py` — FastAPI app setup, mounts routers. Docs served at `/`.
 - `backend/scripts/oparl_scraper.py` — CLI scraper that walks System → Bodies → all entity lists with pagination. Supports `--since YYYY-MM-DD` to stop at older items.
 - `backend/scripts/db_stats.py` — Prints per-table row counts and oldest/newest `created` timestamps.
+- `backend/scripts/db_check.py` — Data integrity checks: orphaned foreign keys, broken JSON refs, missing fields, duplicates.
 
 ### Core Modules
 - `backend/models.py` — SQLModel table definitions for all OParl types: Organization, Person, Membership, Meeting, AgendaItem, Paper, Consultation, File. Each model has a `from_oparl(data)` classmethod that maps OParl JSON to model fields.
