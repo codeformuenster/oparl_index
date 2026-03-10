@@ -44,7 +44,7 @@ uv sync
 ## Architecture
 
 ### Entry Points
-- `backend/fastapi_main.py` — FastAPI app setup, mounts routers. Docs served at `/`.
+- `backend/fastapi_main.py` — FastAPI app setup, mounts all routers. Serves the frontend at `/`, Swagger docs at `/docs`.
 - `backend/scripts/oparl_scraper.py` — CLI scraper that walks System → Bodies → all entity lists with pagination. Supports `--since YYYY-MM-DD` to stop at older items.
 - `backend/scripts/db_stats.py` — Prints per-table row counts and oldest/newest `created` timestamps.
 - `backend/scripts/db_check.py` — Data integrity checks: orphaned foreign keys, broken JSON refs, missing fields, duplicates.
@@ -52,7 +52,10 @@ uv sync
 ### Core Modules
 - `backend/models.py` — SQLModel table definitions for all OParl types: Organization, Person, Membership, Meeting, AgendaItem, Paper, Consultation, File. Each model has a `from_oparl(data)` classmethod that maps OParl JSON to model fields.
 - `backend/database.py` — Engine creation, `get_db()` session dependency. Reads `DATABASE_URL` from `.env` or environment.
-- `backend/organization_router.py` — Read-only router at `/organizations/` (GET list + GET by ID).
+- `backend/*_router.py` — Read-only routers for each entity type (GET list + GET by ID). Detail endpoints use `{id:path}` because OParl IDs are URLs containing slashes.
+
+### Frontend
+- `backend/static/index.html` — Single-page vanilla JS app using Pico CSS (via CDN). Sidebar lists entity types; clicking one loads a paginated table; clicking a row shows all fields. No build step required.
 
 ### Scraper Design
 - Fetches paginated lists from each Body's endpoints (organization, person, meeting, paper).

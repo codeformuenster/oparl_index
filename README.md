@@ -13,7 +13,8 @@ docker-compose up --build
 docker-compose exec app alembic upgrade head
 ```
 
-- API docs: http://localhost:8000
+- Frontend: http://localhost:8000
+- API docs: http://localhost:8000/docs
 - PostgreSQL: localhost:5432
 
 ## Scraping Data
@@ -44,8 +45,16 @@ Checks for orphaned references, missing fields, broken JSON array refs, and dupl
 
 ## API Endpoints
 
-- `GET /organizations/` — List organizations (supports `skip` and `limit`)
-- `GET /organizations/{id}` — Get a specific organization
+All list endpoints support `skip` and `limit` query parameters. Detail endpoints use `{id:path}` to accept OParl URLs as IDs.
+
+- `GET /organizations/`, `GET /organizations/{id}`
+- `GET /persons/`, `GET /persons/{id}`
+- `GET /memberships/`, `GET /memberships/{id}`
+- `GET /meetings/`, `GET /meetings/{id}`
+- `GET /agenda-items/`, `GET /agenda-items/{id}`
+- `GET /papers/`, `GET /papers/{id}`
+- `GET /consultations/`, `GET /consultations/{id}`
+- `GET /files/`, `GET /files/{id}`
 
 ## Development
 

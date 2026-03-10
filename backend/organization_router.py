@@ -12,7 +12,7 @@ def list_organizations(skip: int = 0, limit: int = 100, db: Session = Depends(ge
     return db.exec(select(Organization).offset(skip).limit(limit)).all()
 
 
-@router.get("/{organization_id}", response_model=Organization)
+@router.get("/{organization_id:path}", response_model=Organization)
 def get_organization(organization_id: str, db: Session = Depends(get_db)):
     organization = db.get(Organization, organization_id)
     if not organization:

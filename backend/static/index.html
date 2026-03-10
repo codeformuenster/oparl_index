@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OParl Index</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <style>
+        :root {
+            --nav-width: 220px;
+        }
+        body {
+            display: flex !important;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            max-width: none;
+        }
+        body > aside.sidebar,
+        body > main {
+            width: auto;
+            max-width: none;
+            margin: 0;
+            padding-inline: 0;
+        }
+        aside.sidebar {
+            width: var(--nav-width);
+            min-width: var(--nav-width);
+            padding: 1rem;
+            border-right: 1px solid var(--pico-muted-border-color);
+            background: var(--pico-card-background-color);
+            display: flex;
+            flex-direction: column;
+        }
+        aside.sidebar h2 {
+            margin-bottom: 0.5rem;
+            font-size: 1.2rem;
+        }
+        aside.sidebar ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        aside.sidebar li a {
+            display: block;
+            padding: 0.4rem 0.6rem;
+            border-radius: 4px;
+            text-decoration: none;
+            cursor: pointer;
+            color: var(--pico-color);
+        }
+        aside.sidebar li a:hover {
+            background: var(--pico-secondary-background);
+        }
+        aside.sidebar li a.active {
+            background: var(--pico-primary-background);
+            color: var(--pico-primary-inverse);
+        }
+        main {
+            flex: 1;
+            padding: 1.5rem;
+            overflow-x: auto;
+            max-width: none;
+        }
+        .breadcrumb {
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+        .breadcrumb a {
+            cursor: pointer;
+        }
+        table {
+            font-size: 0.85rem;
+        }
+        table td, table th {
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .pagination {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            margin-top: 1rem;
+        }
+        .detail-grid {
+            display: grid;
+            grid-template-columns: minmax(140px, auto) 1fr;
+            gap: 0.4rem 1rem;
+        }
+        .detail-grid dt {
+            font-weight: 600;
+            color: var(--pico-muted-color);
+        }
+        .detail-grid dd {
+            margin: 0;
+            word-break: break-all;
+        }
+        .footer-links {
+            margin-top: auto;
+            padding-top: 1rem;
+            border-top: 1px solid var(--pico-muted-border-color);
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2>OParl Index</h2>
+        <ul id="entity-nav"></ul>
+        <div class="footer-links">
+            <a href="/docs">API Docs</a>
+        </div>
+    </aside>
+    <main id="content">
+        <p>Select an entity type from the sidebar.</p>
+    </main>
+
+    <script>
+    const ENTITIES = [
+        { key: "organizations", label: "Organizations", columns: ["name", "short_name", "start_date", "end_date"] },
+        { key: "persons", label: "Persons", columns: ["name", "family_name", "given_name", "gender"] },
+        { key: "memberships", label: "Memberships", columns: ["person", "organization", "role", "start_date"] },
+        { key: "meetings", label: "Meetings", columns: ["name", "start", "end"] },
+        { key: "agenda-items", label: "Agenda Items", columns: ["name", "number", "meeting", "public"] },
+        { key: "papers", label: "Papers", columns: ["name", "reference", "date", "paper_type"] },
+        { key: "consultations", label: "Consultations", columns: ["paper", "meeting", "role"] },
+        { key: "files", label: "Files", columns: ["name", "file_name", "mime_type", "date"] },
+    ];
+
+    const PAGE_SIZE = 50;
+    let currentEntity = null;
+    let currentPage = 0;
+
+    function el(tag, attrs, ...children) {
+        const e = document.createElement(tag);
+        if (attrs) {
+            for (const [k, v] of Object.entries(attrs)) {
+                if (k.startsWith("on")) {
+                    e.addEventListener(k.slice(2), v);
+                } else {
+                    e.setAttribute(k, v);
+                }
+            }
+        }
+        for (const c of children) {
+            if (typeof c === "string") e.appendChild(document.createTextNode(c));
+            else if (c) e.appendChild(c);
+        }
+        return e;
+    }
+
+    function clearContent() {
+        const content = document.getElementById("content");
+        content.textContent = "";
+        return content;
+    }
+
+    // Build sidebar
+    const nav = document.getElementById("entity-nav");
+    for (const e of ENTITIES) {
+        const a = el("a", {}, e.label);
+        a.addEventListener("click", () => showList(e.key, 0));
+        nav.appendChild(el("li", {}, a));
+    }
+
+    function setActiveNav(key) {
+        nav.querySelectorAll("a").forEach(a => a.classList.remove("active"));
+        const idx = ENTITIES.findIndex(e => e.key === key);
+        if (idx >= 0) nav.children[idx].querySelector("a").classList.add("active");
+    }
+
+    async function apiFetch(url) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }
+
+    function formatValue(val) {
+        if (val === null || val === undefined) return "\u2014";
+        if (Array.isArray(val)) return val.join(", ");
+        if (typeof val === "boolean") return val ? "Yes" : "No";
+        return String(val);
+    }
+
+    function truncateId(id) {
+        if (!id || id.length < 40) return id;
+        const parts = id.split("/");
+        return "\u2026/" + parts.slice(-2).join("/");
+    }
+
+    async function showList(entityKey, page) {
+        currentEntity = ENTITIES.find(e => e.key === entityKey);
+        currentPage = page;
+        setActiveNav(entityKey);
+
+        const content = clearContent();
+        content.appendChild(el("h3", {}, currentEntity.label));
+        const loading = el("p", {}, "Loading\u2026");
+        loading.setAttribute("aria-busy", "true");
+        content.appendChild(loading);
+
+        try {
+            const skip = page * PAGE_SIZE;
+            const data = await apiFetch(`/${entityKey}/?skip=${skip}&limit=${PAGE_SIZE}`);
+            content.textContent = "";
+            content.appendChild(el("h3", {}, currentEntity.label));
+
+            if (data.length === 0 && page === 0) {
+                content.appendChild(el("p", {}, "No records found."));
+                return;
+            }
+
+            // Build table
+            const headerCells = [el("th", {}, "ID")];
+            for (const col of currentEntity.columns) {
+                headerCells.push(el("th", {}, col));
+            }
+            const thead = el("thead", {}, el("tr", {}, ...headerCells));
+
+            const tbody = document.createElement("tbody");
+            for (const row of data) {
+                const cells = [];
+                const idCell = el("td", { title: row.id }, truncateId(row.id));
+                cells.push(idCell);
+                for (const col of currentEntity.columns) {
+                    const val = formatValue(row[col]);
+                    cells.push(el("td", { title: val }, val));
+                }
+                const tr = el("tr", { style: "cursor:pointer" }, ...cells);
+                tr.addEventListener("click", () => showDetail(entityKey, row.id));
+                tbody.appendChild(tr);
+            }
+
+            const table = el("table", {}, thead, tbody);
+            content.appendChild(el("figure", {}, table));
+
+            // Pagination
+            const pagDiv = el("div", { class: "pagination" });
+            if (page > 0) {
+                const prevBtn = el("button", { class: "outline" }, "\u2190 Previous");
+                prevBtn.addEventListener("click", () => showList(entityKey, page - 1));
+                pagDiv.appendChild(prevBtn);
+            }
+            pagDiv.appendChild(el("span", {}, `Page ${page + 1}`));
+            if (data.length === PAGE_SIZE) {
+                const nextBtn = el("button", { class: "outline" }, "Next \u2192");
+                nextBtn.addEventListener("click", () => showList(entityKey, page + 1));
+                pagDiv.appendChild(nextBtn);
+            }
+            content.appendChild(pagDiv);
+        } catch (err) {
+            content.textContent = "";
+            content.appendChild(el("h3", {}, currentEntity.label));
+            content.appendChild(el("p", {}, "Error: " + err.message));
+        }
+    }
+
+    async function showDetail(entityKey, id) {
+        const entity = ENTITIES.find(e => e.key === entityKey);
+        const content = clearContent();
+        const loading = el("p", {}, "Loading\u2026");
+        loading.setAttribute("aria-busy", "true");
+        content.appendChild(loading);
+
+        try {
+            const data = await apiFetch(`/${entityKey}/${encodeURIComponent(id)}`);
+            content.textContent = "";
+
+            // Breadcrumb
+            const bcLink = el("a", {}, entity.label);
+            bcLink.addEventListener("click", () => showList(entityKey, currentPage));
+            const bc = el("div", { class: "breadcrumb" }, bcLink, document.createTextNode(" / Detail"));
+            content.appendChild(bc);
+
+            content.appendChild(el("h3", {}, data.name || data.id));
+
+            const dl = document.createElement("dl");
+            dl.className = "detail-grid";
+            for (const [key, val] of Object.entries(data)) {
+                dl.appendChild(el("dt", {}, key));
+                dl.appendChild(el("dd", {}, formatValue(val)));
+            }
+            content.appendChild(dl);
+        } catch (err) {
+            content.textContent = "";
+            content.appendChild(el("p", {}, "Error: " + err.message));
+        }
+    }
+    </script>
+</body>
+</html>

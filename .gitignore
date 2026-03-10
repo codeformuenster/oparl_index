@@ -13,3 +13,6 @@ wheels/
 
 # Claude settings
 .claude 
+
+# Playwright related files
+node_modules
