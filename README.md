@@ -28,6 +28,14 @@ uv run python -m backend.scripts.oparl_scraper https://oparl.stadt-muenster.de/s
 uv run python -m backend.scripts.oparl_scraper https://oparl.stadt-muenster.de/system --since 2026-01-01
 ```
 
+## Database Statistics
+
+```bash
+uv run python -m backend.scripts.db_stats
+```
+
+Prints row counts and oldest/newest `created` timestamps per table.
+
 ## API Endpoints
 
 - `GET /organizations/` — List organizations (supports `skip` and `limit`)
