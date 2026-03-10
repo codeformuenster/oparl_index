@@ -9,20 +9,17 @@ if they don't already exist. It can handle:
 - Body endpoints (follows organization links)
 """
 
-import requests
+import argparse
 import logging
-import sys
-from pathlib import Path
-from typing import List, Dict, Optional, Union
 from datetime import datetime
+from typing import Optional, Union
 from urllib.parse import urljoin
+
+import requests
 from sqlmodel import Session
 
-# Add project root to Python path
-sys.path.append(str(Path(__file__).parent.parent.parent))
-
-from backend.models import Organization
 from backend.database import get_db
+from backend.models import Organization
 
 # Configure logging
 logging.basicConfig(
@@ -291,8 +288,6 @@ def scrape_oparl_organizations(oparl_url: str) -> int:
         db.close()
 
 if __name__ == "__main__":
-    import argparse
-
     parser = argparse.ArgumentParser(description='Scrape OPARL organizations and add them to the database')
     parser.add_argument('url', help='URL of the OPARL API endpoint')
     args = parser.parse_args()

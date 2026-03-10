@@ -43,11 +43,11 @@ uv sync
 ### Core Modules
 - `backend/models.py` — SQLModel table definitions. Currently only `Organization`.
 - `backend/database.py` — Engine creation, `get_db()` session dependency. Reads `DATABASE_URL` from `.env` or environment.
-- `backend/organization_router.py` — Full CRUD router at `/organizations/`.
+- `backend/organization_router.py` — Read-only router at `/organizations/` (GET list + GET by ID).
 
 ### Database
 - Alembic config in `alembic.ini`, migrations in `alembic/versions/`.
-- `alembic/env.py` imports models and engine directly from `backend/` (uses bare module imports, expects the project root on `PYTHONPATH`).
+- `alembic/env.py` imports models and engine from `backend.*` package imports.
 - Column naming uses camelCase in the DB (e.g., `shortName`, `startDate`) mapped to snake_case Python attributes via `sa_column`.
 
 ### OParl Spec
@@ -57,5 +57,6 @@ uv sync
 ## Key Conventions
 
 - The Docker `app` service mounts the project root at `/app` and runs uvicorn with `--reload`.
-- Imports in `fastapi_main.py`, `organization_router.py`, and `alembic/env.py` use bare module names (e.g., `from models import Organization`), not package-relative imports. The scraper uses `sys.path` manipulation to import from `backend.*`.
+- All modules use proper package imports (e.g., `from backend.models import Organization`). Run from the project root.
+- The API is read-only (GET). The scraper writes to the DB directly via SQLModel sessions.
 - Default DB credentials: `postgres:postgres@db:5432/oparl_db` (in docker-compose) or via `DATABASE_URL` env var / `.env` file.

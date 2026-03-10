@@ -1,10 +1,11 @@
-from typing import Optional
 from datetime import datetime
-from sqlmodel import SQLModel, Field, Column, String, DateTime
+from typing import Optional
+
+from sqlmodel import Column, DateTime, Field, SQLModel
+
 
 class Organization(SQLModel, table=True):
-    """Organization model representing an organization in the OParl system"""
-    id: str = Field(primary_key=True, index=True, unique=True)
+    id: str = Field(primary_key=True)
     type: str = Field(default="https://schema.oparl.org/1.1/Organization")
     body: str
     name: str
